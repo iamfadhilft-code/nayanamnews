@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "Article": {
+      "title": "Article",
+      "description": "Multilingual digital newspaper article stored in NAYANAM Firestore.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "coverImage": { "type": "string", "maxLength": 750000 },
+        "imageCaption": { "type": "object" },
+        "author": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "publishedDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "publishedAt": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "readingMinutes": { "type": "number" },
+        "views": { "type": "number" },
+        "isBreaking": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "title": { "type": "object" },
+        "excerpt": { "type": "object" },
+        "body": { "type": "object" },
+        "pullQuote": { "type": "object" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "category", "author", "publishedDate", "status", "title", "excerpt", "body", "ownerId", "createdAt", "updatedAt"]
+    },
+    "BreakingItem": {
+      "title": "BreakingItem",
+      "description": "Short headline flash displayed in the breaking news ticker.",
+      "type": "object",
+      "properties": {
+        "articleSlug": { "type": "string", "maxLength": 160 },
+        "text": { "type": "object" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["text", "ownerId", "createdAt"]
+    },
+    "PhotoItem": {
+      "title": "PhotoItem",
+      "description": "Editorial gallery photograph and album metadata.",
+      "type": "object",
+      "properties": {
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 750000 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "album": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "photographer": { "type": "string", "maxLength": 100 },
+        "caption": { "type": "object" },
+        "location": { "type": "object" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["imageUrl", "category", "date", "caption", "location", "ownerId", "createdAt"]
+    },
+    "AdItem": {
+      "title": "AdItem",
+      "description": "Sponsorship placement shown across the newspaper.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "position": { "type": "string", "enum": ["homepage_banner", "sidebar", "category_sponsor"] },
+        "sponsor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "targetUrl": { "type": "string", "maxLength": 300 },
+        "imageUrl": { "type": "string", "maxLength": 750000 },
+        "active": { "type": "boolean" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "position", "sponsor", "active", "ownerId", "createdAt"]
+    },
+    "AdEnquiry": {
+      "title": "AdEnquiry",
+      "description": "Private advertising inquiry submitted by prospective sponsors.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "organization": { "type": "string", "maxLength": 160 },
+        "placement": { "type": "string", "enum": ["homepage_banner", "sidebar", "category_sponsor"] },
+        "message": { "type": "string", "maxLength": 1500 },
+        "createdAtLabel": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "placement", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Public newspaper configuration and masthead metadata.",
+      "type": "object",
+      "properties": {
+        "siteTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "editorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "editorEmail": { "type": "string", "maxLength": 160 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "defaultLang": { "type": "string", "enum": ["ml", "en", "ar", "fr", "es", "tr"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteTitle", "editorName", "defaultLang", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Published news articles (public read) and drafts (admin-only read/write)."
+    },
+    "/breaking/{breakingId}": {
+      "schema": { "$ref": "#/entities/BreakingItem" },
+      "description": "Breaking news marquee items (public read, admin write)."
+    },
+    "/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/PhotoItem" },
+      "description": "Photo gallery entries and albums (public read, admin write)."
+    },
+    "/ads/{adId}": {
+      "schema": { "$ref": "#/entities/AdItem" },
+      "description": "Sponsored placements (public read active only, admin write)."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/AdEnquiry" },
+      "description": "Sponsor enquiries containing PII (public create, admin-only read/delete)."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Newspaper configuration document at /settings/site (public read, admin write)."
+    }
+  }
+}

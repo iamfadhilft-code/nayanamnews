@@ -1,0 +1,6 @@
+{
+  "name": "NAYANAM — Malayalam Digital Newspaper",
+  "description": "Independent digital newspaper bringing Kerala, India, and world news in Malayalam, English, Arabic, French, Spanish, and Turkish.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

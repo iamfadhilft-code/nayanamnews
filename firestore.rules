@@ -1,0 +1,267 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'iamfadhilft@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidLocalizedMap(m, maxLen) {
+      return m is map
+        && m.keys().hasOnly(['ml', 'en', 'ar', 'fr', 'es', 'tr'])
+        && (!('ml' in m) || (m.ml is string && m.ml.size() <= maxLen))
+        && (!('en' in m) || (m.en is string && m.en.size() <= maxLen))
+        && (!('ar' in m) || (m.ar is string && m.ar.size() <= maxLen))
+        && (!('fr' in m) || (m.fr is string && m.fr.size() <= maxLen))
+        && (!('es' in m) || (m.es is string && m.es.size() <= maxLen))
+        && (!('tr' in m) || (m.tr is string && m.tr.size() <= maxLen));
+    }
+
+    function isValidLangArray(arr) {
+      return arr is list && arr.size() <= 100 && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidLocalizedBody(m) {
+      return m is map
+        && m.keys().hasOnly(['ml', 'en', 'ar', 'fr', 'es', 'tr'])
+        && (!('ml' in m) || isValidLangArray(m.ml))
+        && (!('en' in m) || isValidLangArray(m.en))
+        && (!('ar' in m) || isValidLangArray(m.ar))
+        && (!('fr' in m) || isValidLangArray(m.fr))
+        && (!('es' in m) || isValidLangArray(m.es))
+        && (!('tr' in m) || isValidLangArray(m.tr));
+    }
+
+    // --- Validation Blueprints (synced with firebase-blueprint.json) ---
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+          'slug', 'category', 'author', 'publishedDate', 'status',
+          'title', 'excerpt', 'body', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'category', 'coverImage', 'imageCaption', 'author',
+          'publishedDate', 'publishedAt', 'status', 'readingMinutes', 'views',
+          'isBreaking', 'isFeatured', 'title', 'excerpt', 'body', 'pullQuote',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 160 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 750000))
+        && (!('imageCaption' in data) || isValidLocalizedMap(data.imageCaption, 300))
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 100
+        && data.publishedDate is string && data.publishedDate.size() >= 4 && data.publishedDate.size() <= 20
+        && (!('publishedAt' in data) || (data.publishedAt is string && data.publishedAt.size() <= 60))
+        && data.status in ['published', 'draft']
+        && (!('readingMinutes' in data) || (data.readingMinutes is number && data.readingMinutes >= 0 && data.readingMinutes <= 240))
+        && (!('views' in data) || (data.views is number && data.views >= 0 && data.views <= 100000000))
+        && (!('isBreaking' in data) || data.isBreaking is bool)
+        && (!('isFeatured' in data) || data.isFeatured is bool)
+        && isValidLocalizedMap(data.title, 300)
+        && isValidLocalizedMap(data.excerpt, 1000)
+        && isValidLocalizedBody(data.body)
+        && (!('pullQuote' in data) || isValidLocalizedMap(data.pullQuote, 500))
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBreaking(data) {
+      return data.keys().hasAll(['text', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['articleSlug', 'text', 'ownerId', 'createdAt'])
+        && (!('articleSlug' in data) || (data.articleSlug is string && data.articleSlug.size() <= 160))
+        && isValidLocalizedMap(data.text, 300)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPhoto(data) {
+      return data.keys().hasAll(['imageUrl', 'category', 'date', 'caption', 'location', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['imageUrl', 'category', 'album', 'date', 'photographer', 'caption', 'location', 'ownerId', 'createdAt'])
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 750000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && (!('album' in data) || (data.album is string && data.album.size() <= 80))
+        && data.date is string && data.date.size() >= 4 && data.date.size() <= 20
+        && (!('photographer' in data) || (data.photographer is string && data.photographer.size() <= 100))
+        && isValidLocalizedMap(data.caption, 400)
+        && isValidLocalizedMap(data.location, 160)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAd(data) {
+      return data.keys().hasAll(['title', 'position', 'sponsor', 'active', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['title', 'position', 'sponsor', 'targetUrl', 'imageUrl', 'active', 'ownerId', 'createdAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.position in ['homepage_banner', 'sidebar', 'category_sponsor']
+        && data.sponsor is string && data.sponsor.size() >= 1 && data.sponsor.size() <= 120
+        && (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 300))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 750000))
+        && data.active is bool
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'placement', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'organization', 'placement', 'message', 'createdAtLabel', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && (!('organization' in data) || (data.organization is string && data.organization.size() <= 160))
+        && data.placement in ['homepage_banner', 'sidebar', 'category_sponsor']
+        && (!('message' in data) || (data.message is string && data.message.size() <= 1500))
+        && (!('createdAtLabel' in data) || (data.createdAtLabel is string && data.createdAtLabel.size() <= 60))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['siteTitle', 'editorName', 'defaultLang', 'updatedAt'])
+        && data.keys().hasOnly(['siteTitle', 'editorName', 'editorEmail', 'contactEmail', 'contactPhone', 'defaultLang', 'updatedAt'])
+        && data.siteTitle is string && data.siteTitle.size() >= 1 && data.siteTitle.size() <= 80
+        && data.editorName is string && data.editorName.size() >= 1 && data.editorName.size() <= 100
+        && (!('editorEmail' in data) || (data.editorEmail is string && data.editorEmail.size() <= 160))
+        && (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 160))
+        && (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 40))
+        && data.defaultLang in ['ml', 'en', 'ar', 'fr', 'es', 'tr']
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(articleId)
+        && isValidArticle(incoming())
+        && isAdmin()
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(articleId)
+        && isValidArticle(incoming())
+        && isAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'slug', 'category', 'coverImage', 'imageCaption', 'author',
+            'publishedDate', 'publishedAt', 'status', 'readingMinutes', 'views',
+            'isBreaking', 'isFeatured', 'title', 'excerpt', 'body', 'pullQuote', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+        );
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    match /breaking/{breakingId} {
+      allow get: if isValidId(breakingId);
+      allow list: if request.query.limit <= 30 || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(breakingId)
+        && isValidBreaking(incoming())
+        && isAdmin()
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(breakingId) && isAdmin();
+    }
+
+    match /photos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if request.query.limit <= 60 || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(photoId)
+        && isValidPhoto(incoming())
+        && isAdmin()
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(photoId) && isAdmin();
+    }
+
+    match /ads/{adId} {
+      allow get: if isValidId(adId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(adId)
+        && isValidAd(incoming())
+        && isAdmin()
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(adId)
+        && isValidAd(incoming())
+        && isAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['active']);
+      allow delete: if isValidId(adId) && isAdmin();
+    }
+
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'site';
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'site'
+        && isValidSettings(incoming())
+        && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'site'
+        && isValidSettings(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'siteTitle', 'editorName', 'editorEmail', 'contactEmail', 'contactPhone', 'defaultLang', 'updatedAt'
+        ])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
